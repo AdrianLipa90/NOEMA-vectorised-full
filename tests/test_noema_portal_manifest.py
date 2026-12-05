@@ -23,32 +23,31 @@ def _load_portal_module():
 portal = _load_portal_module()
 
 
-def test_build_metrics_catalog_uses_live_state(monkeypatch) -> None:
-    monkeypatch.setattr(portal, "start_time", time.time() - 42.0)
+def test_build_metrics_catalog_uses_observed_surface(monkeypatch, tmp_path) -> None:
+    from ciel_geometry import noema_surface_mmap
+
+    now = time.time()
+    monkeypatch.setattr(portal, "start_time", now - 42.0)
+    monkeypatch.setattr(portal, "_ensure_noema_init", lambda: None)
+    monkeypatch.setattr(portal, "_read_ciel_state", lambda: {})
+    monkeypatch.setattr(portal, "_read_canonical_math_snapshot", lambda now: {})
+    monkeypatch.setattr(portal, "_surface_source_timestamp", lambda: None)
+    monkeypatch.setattr(portal, "_PORTAL_SOURCE_CLOCK", {"tick": None, "timestamp": None})
+    monkeypatch.setattr(portal, "_ORBITAL_STATE_PATH", tmp_path / "missing-orbital-state.json")
+    monkeypatch.setattr(portal, "surface", {"tick": [9], "gravity": [0.6, 0.7, 2.1, 3.5]})
     monkeypatch.setattr(
-        portal,
-        "init_noema",
-        lambda: {
-            "tick": 9,
-            "coherence": 0.81,
-            "euler_residual": 0.12,
-            "omega_mean": 1.3,
-            "tau_mean": 0.4,
-            "semantic_density": 0.6,
-            "tau_dilation": 0.7,
-            "mass_total": 2.1,
-            "unruh_power": 3.5,
-            "mood": 0.2,
-            "ethical_score": 0.88,
-            "soul_invariant": 0.91,
-        },
+        noema_surface_mmap, "read_surface_state", lambda surface: {"coherence": 0.81}
     )
     monkeypatch.setattr(portal, "scan_registry", lambda: [{"alive": True}, {"alive": False}])
 
-    catalog = portal.build_metrics_catalog()
+    snapshot = portal._build_portal_snapshot(now=now)
+    catalog = portal.build_metrics_catalog(snapshot)
 
     assert catalog["status"] == "ok"
     assert catalog["summary"]["active_daemons"] == 1
+    assert catalog["summary"]["tick"] == 9
+    assert catalog["summary"]["coherence"] == 0.81
+    assert catalog["summary"]["orbital"]["coherence"] is None
     assert any(item["key"] == "tick" for item in catalog["metrics"])
     assert "surface" in catalog["groups"]
     assert "portal" in catalog["groups"]
