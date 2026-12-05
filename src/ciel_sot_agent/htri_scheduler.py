@@ -21,11 +21,20 @@ import sys
 import time
 from pathlib import Path
 
+from typing import Any
+
+from ciel_geometry.htri_computation_contract import summarize_verified_htri_computation
+from ciel_geometry.htri_state_contract import summarize_verified_htri_state
+from ciel_geometry.paths import P
+
 from .cuda_probe import probe_cuda
 
 _STATE_PATH = Path(os.environ.get("HTRI_STATE_PATH", str(Path.home() / ".claude" / "htri_state.json")))
 _DAEMON_STATE_PATH = Path.home() / ".claude" / "htri_state.json"
 CPU_THREADS = 12
+_VERIFIED_STATE_PATH = Path(P.STATE.HTRI_JSON)
+_COMPUTATION_PATH = _VERIFIED_STATE_PATH.with_name("htri_computation_state.json")
+_COMPUTATION_MAX_AGE_SECONDS = 180
 _HTRI_TIMEOUT = 3.0   # max sekund na run — fallback do cpu jeśli przekroczony
 
 
@@ -246,3 +255,108 @@ if __name__ == "__main__":
     print(f"  n_threads_opt    = {s['n_threads_optimal']} / {CPU_THREADS}")
     print(f"  substrate        = {s['substrate']}")
     print(f"  → {_STATE_PATH}")
+
+
+def _get_verified_state(*, max_age_seconds: float | None = None) -> dict[str, Any]:
+    """Read verified state without refresh, recomputation, or fallback values."""
+    # A published computation is a distinct observation from the probe.  Once
+    # its file exists, verification failure must remain visible; do not hide it
+    # by silently falling back to probe-only state.
+    if _COMPUTATION_PATH.exists():
+        summary = summarize_verified_htri_computation(
+            _COMPUTATION_PATH,
+            max_age_seconds=(
+                _COMPUTATION_MAX_AGE_SECONDS
+                if max_age_seconds is None
+                else max_age_seconds
+            ),
+        )
+    else:
+        summary = summarize_verified_htri_state(
+            _VERIFIED_STATE_PATH, max_age_seconds=max_age_seconds
+        )
+    metrics = summary["metrics"]
+    runtime = summary["runtime_capability"]
+    computation = summary["computation"]
+    observation = summary["observation"]
+    return {
+        "schema": summary["schema"],
+        "status": summary["status"],
+        "coherence": metrics["coherence"]["value"],
+        "soul_invariant": metrics["soul_invariant"]["value"],
+        "spectral_radius": metrics["spectral_radius"]["value"],
+        "potential": metrics["potential"]["value"],
+        "n_oscillators": metrics["oscillator_count"]["value"],
+        "n_threads_optimal": metrics["optimal_thread_count"]["value"],
+        "power_mode": None,
+        "substrate": computation["active_backend"],
+        "timestamp": observation["observed_at"],
+        "runtime_capability": runtime,
+        "computation": computation,
+        "metrics": metrics,
+        "observation": observation,
+        "publication": summary["publication"],
+        "inference_used": False,
+        "fallback_used": False,
+    }
+
+
+def _unavailable_state(error_type: str) -> dict[str, Any]:
+    metrics = {
+        name: {
+            "value": None,
+            "unit": None,
+            "definition": None,
+            "status": "unavailable",
+            "source_pointer": None,
+        }
+        for name in (
+            "coherence",
+            "soul_invariant",
+            "spectral_radius",
+            "potential",
+            "oscillator_count",
+            "optimal_thread_count",
+        )
+    }
+    return {
+        "schema": "noema.htri.consumer-state/v1",
+        "status": "unavailable",
+        "coherence": None,
+        "soul_invariant": None,
+        "spectral_radius": None,
+        "potential": None,
+        "n_oscillators": None,
+        "n_threads_optimal": None,
+        "power_mode": None,
+        "substrate": None,
+        "timestamp": None,
+        "runtime_capability": None,
+        "computation": {
+            "status": "unavailable",
+            "active": None,
+            "active_backend": None,
+            "started_at": None,
+            "completed_at": None,
+            "source": None,
+        },
+        "metrics": metrics,
+        "observation": None,
+        "publication": {
+            "status": "unavailable",
+            "error_code": "verified_htri_state_unavailable",
+            "error_type": error_type,
+            "freshness_status": "unavailable",
+            "stale": None,
+        },
+        "inference_used": False,
+        "fallback_used": False,
+    }
+
+
+def get_state_status(*, max_age_seconds: float | None = None) -> dict[str, Any]:
+    """Return verified state or a null-only unavailable projection."""
+    try:
+        return _get_verified_state(max_age_seconds=max_age_seconds)
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        return _unavailable_state(type(exc).__name__)

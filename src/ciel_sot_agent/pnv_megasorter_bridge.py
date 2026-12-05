@@ -15,6 +15,7 @@ resulting PhaseOperation has no evidence and the Gate Fabric must HOLD it.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 from dataclasses import asdict, dataclass, field
 from typing import Any, Mapping, Sequence
@@ -317,7 +318,7 @@ def _verify_proposal_batch_integrity(payload: Mapping[str, Any]) -> None:
     material = dict(payload)
     material.pop("proposal_batch_sha256", None)
     expected = _canonical_sha256(material)
-    if not hashlib.compare_digest(supplied, expected):
+    if not hmac.compare_digest(supplied, expected):
         raise ValueError("MegaSorter proposal batch integrity hash mismatch")
 
 

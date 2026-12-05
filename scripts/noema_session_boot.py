@@ -47,11 +47,7 @@ def resolve_roots(args) -> tuple[Path, Path, Path, str]:
     candidates: list[Path] = []
     if os.environ.get("NOEMA_PATHS"):
         candidates.append(Path(os.environ["NOEMA_PATHS"]))
-    candidates.extend([
-        Path.home() / ".config" / "noema" / "paths.json",
-        Path("/media/adrian/REPOZYTORIA_GIT1/New_Volume/CIEL_PROJECT_CANON/NOEMA/config/noema_paths.json"),
-        Path("/home/adrian/new_volume_rw/NOEMA_LIBRARY/CONFIG/paths.json"),
-    ])
+    candidates.append(Path.home() / ".config" / "noema" / "paths.json")
     for candidate in candidates:
         if candidate.is_file():
             data = load_paths_json(candidate)

@@ -1338,10 +1338,7 @@ def sync_surface_holonomy(surface: Mapping[str, np.memmap]) -> None:
         )
         ops = generate_operator_map()
         A = connection_matrix(ops)
-        vecs = list(ops.values())
-        n = len(vecs[0])
-        mean_vec = [sum(v[i] for v in vecs) / len(vecs) for i in range(n)]
-        closure_score = statistical_closure(mean_vec)
+        closure_score = statistical_closure(ops)["closure_score"]
         A_np = np.asarray(A, dtype=np.float64)
         gauge_rank = int(np.linalg.matrix_rank(A_np))
         mean_curvature = float(np.mean(np.abs(np.linalg.eigvalsh(A_np))))

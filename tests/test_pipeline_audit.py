@@ -156,6 +156,17 @@ EXPECTED_MODULES: dict[str, str] = {
     "ethics_core.py": "shared hardcoded ethics invariants",
     "opencode_ethics.py": "OpenCode ethics projection",
     "claude_ethics.py": "Claude ethics projection",
+    "interoception.py": "runtime interoception reader",
+    "pnv_megasorter_transport.py": "transport contract for PNV proposals",
+    "pnv_rag_arm.py": "retrieval orchestration arm",
+    "function_identity_cli.py": "function identity entrypoint",
+    "pnv_promotion.py": "candidate promotion contracts",
+    "pnv_cycle.py": "PNV cycle orchestration",
+    "pnv_actuator.py": "admitted operation execution boundary",
+    "pnv_surface_oracle.py": "surface observation interface",
+    "pnv_doctor.py": "PNV diagnostics",
+    "function_identity_bridge.py": "function identity adapter",
+    "pnv_megasorter_bridge.py": "proposal integrity and evidence bridge",
     "knowledge_action_system.py": "knowledge-to-action orchestration",
     "buildroot_card_db.py": "Buildroot card database builder",
 }
@@ -332,6 +343,7 @@ class TestScriptsIntegrity:
         "noema_handoff_auto.py",          # handoff automation utility
         "noema_key_inject.py",            # key injection utility
         "noema_migrate_skills.py",        # skill migration utility
+        "noema_runtime_source_guard.py",   # independent stdlib archive and hash verifier
         "noema_quiet_except_audit.py",    # AST audit utility
         "noema_quiet_except_repair.py",   # AST repair utility
         "test_10_step_pipeline.py",       # smoke pipeline script, not pytest test module

@@ -8,6 +8,8 @@ import math
 import os
 from pathlib import Path
 import struct
+import subprocess
+import sys
 import time
 from typing import Any
 
@@ -211,6 +213,29 @@ def main() -> int:
     ns = ap.parse_args()
 
     root = Path(ns.root)
+    if (ns.codex_hook and not ns.probe_only
+            and os.environ.get("NOEMA_STARTPOINT_SKIP_LIBRARY_BOOT") != "1"
+            and (os.environ.get("NOEMA_LIBRARY_ROOT") or os.environ.get("NOEMA_PATHS")
+                 or (Path.home() / ".config" / "noema" / "paths.json").is_file())):
+        boot = Path(__file__).with_name("noema_session_boot.py")
+        proc = subprocess.run(
+            [sys.executable, str(boot), "--surface-root", str(root), "--prestart-only"],
+            text=True, capture_output=True, check=False,
+        )
+        if proc.returncode != 0:
+            print(json.dumps({
+                "continue": False,
+                "systemMessage": "NOEMA_SESSION_BOOT_BLOCKED",
+                "hookSpecificOutput": {
+                    "hookEventName": "SessionStart",
+                    "runtime": "codex-native",
+                    "surface_status": "BLOCKED",
+                    "read_only_inputs": True,
+                    "prestart_exit_code": proc.returncode,
+                },
+            }))
+            return 23
+
     packet = build_packet(root)
 
     if not ns.probe_only:
