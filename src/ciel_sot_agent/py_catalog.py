@@ -18,7 +18,7 @@ _NOEMA_QUIET_EXCEPT_LOGGER = _noema_quiet_logging.getLogger(__name__)
 import json
 import re
 import sqlite3
-import subprocess
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -29,7 +29,7 @@ _ROOT = resolve_project_root(__file__)
 _DB_PATH   = _ROOT / "integration" / "registries" / "py_catalog.db"
 _JSON_PATH = _ROOT / "integration" / "registries" / "py_library_index.json"
 
-_EXCLUDES = ("/.venv/", "/site-packages/", "/__pycache__/")
+_EXCLUDES = {".git", ".merge-preservation", ".venv", ".wheel-venv", "site-packages", "__pycache__"}
 
 # ── Orbital level per folder prefix ────────────────────────────────────────
 
@@ -166,22 +166,19 @@ def _subsystem(rel: str) -> str | None:
 # ── File discovery ──────────────────────────────────────────────────────────
 
 def _discover(root: Path) -> list[Path]:
-    result = root.rglob("*.py")
     out = []
-    for p in result:
-        s = str(p)
-        if any(ex in s for ex in _EXCLUDES):
-            continue
-        out.append(p)
+    for directory, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in _EXCLUDES)
+        out.extend(Path(directory) / name for name in sorted(files) if name.endswith(".py"))
     return out
 
 
 def _count_lines(path: Path) -> int:
     try:
-        r = subprocess.run(["wc", "-l", str(path)], capture_output=True, text=True, timeout=5)
-        return int(r.stdout.strip().split()[0])
-    except Exception:
-        _NOEMA_QUIET_EXCEPT_LOGGER.exception("src/ciel_sot_agent/py_catalog.py:180 quiet except scope=_count_lines reason=return 0")
+        with path.open("rb") as handle:
+            return sum(block.count(b"\n") for block in iter(lambda: handle.read(1024 * 1024), b""))
+    except OSError:
+        _NOEMA_QUIET_EXCEPT_LOGGER.exception("Could not count lines for %s", path)
         return 0
 
 

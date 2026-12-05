@@ -20,3 +20,18 @@ def test_index_references_existing_local_scripts() -> None:
         if not resolved.exists():
             missing.append(path)
     assert not missing, f"Missing portal scripts: {missing}"
+
+
+def test_sidebar_routes_have_loaded_page_registrations() -> None:
+    index = (SITE_ROOT / "index.html").read_text()
+    routes = set(re.findall(r'data-route="([^"]+)"', index))
+    loaded = re.findall(r'<script[^>]+src="(js/pages/[^"?]+)', index)
+    registered = {
+        route
+        for src in loaded
+        for route in re.findall(
+            r"registerPage\(['\"]([^'\"]+)", (SITE_ROOT / src).read_text(),
+        )
+    }
+    assert routes
+    assert routes <= registered, routes - registered

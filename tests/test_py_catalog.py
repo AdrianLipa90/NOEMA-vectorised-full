@@ -214,3 +214,17 @@ class TestNoemIntegration:
         lv1_from_query = len(query(level=1))
         assert lv1_from_summary == lv1_from_query, \
             f"NOEMA summary lv1={lv1_from_summary} != query lv1={lv1_from_query}"
+
+
+def test_discovery_ignores_archives_and_venvs(tmp_path):
+    from src.ciel_sot_agent.py_catalog import _count_lines, _discover
+
+    active = tmp_path / "module.py"
+    active.write_bytes(b"first\r\nsecond\nlast")
+    for name in (".merge-preservation", ".venv", ".wheel-venv", "__pycache__"):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "module.py").touch()
+
+    assert _discover(tmp_path) == [active]
+    assert _count_lines(active) == 2  # Preserve wc -l newline semantics.

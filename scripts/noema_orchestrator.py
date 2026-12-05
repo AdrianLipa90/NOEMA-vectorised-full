@@ -46,7 +46,7 @@ except Exception:
     _nv_status = None
     _nv_avail = None
 
-NEW_VOLUME = Path("/media/adrian/New Volume")
+NEW_VOLUME = Path(os.environ.get("NOEMA_NEW_VOLUME", "/media/adrian/New Volume"))
 NOEMA_LIBRARY = NEW_VOLUME / "NOEMA_LIBRARY"
 NOEMA_PHASE_DATA = NEW_VOLUME / "NOEMA_PHASE_DATA"
 ORCHESTRATOR_LOG = Path("/dev/shm/ciel_noema/orchestrator.log")
@@ -86,7 +86,7 @@ def _worker_read_D_f(surface) -> float:
 def _load_htri_engine():
     """Załaduj HTRIEngine z mu.py (czyste Python, zero numpy)."""
     import importlib.util
-    mu_path = "/home/adrian/pnv/bin/mu.py"
+    mu_path = Path(os.environ.get("NOEMA_HTRI_ENGINE", Path.home() / "pnv" / "bin" / "mu.py"))
     spec = importlib.util.spec_from_file_location("_mu_mod", mu_path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

@@ -3,7 +3,11 @@
   'use strict';
 
   // ─── Page registry ──────────────────────────────────────────
-  const pages = {};
+  const pages = Object.create(null);
+  const aliases = new Map([
+    ['home', 'dashboard'], ['live', 'dashboard'], ['metrics', 'dashboard'],
+    ['modules', 'systems'], ['settings', 'preferences'],
+  ]);
   let currentRoute = null;
   let currentCleanup = null;
   let currentSubroute = ''; // exposed for sub-page routing
@@ -24,7 +28,8 @@
 
   // ─── Navigate to a route ────────────────────────────────────
   window.navigate = function(hash) {
-    const raw = hash.replace(/^#/, '') || 'dashboard';
+    const requested = hash.replace(/^#/, '') || 'dashboard';
+    const raw = aliases.get(requested) || requested;
 
     // Try exact match, then prefix match for sub-routes
     let page = pages[raw];
