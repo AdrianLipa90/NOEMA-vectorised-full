@@ -12,6 +12,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 
 from .paths import resolve_existing_path, resolve_project_root
 from .repo_phase import closure_defect, load_couplings, load_registry, weighted_euler_vector
@@ -43,7 +44,7 @@ def build_live_coupling(root: str | Path) -> dict[str, Any]:
     runtime_state = load_runtime_state(runtime_state_path)
     old_heads = runtime_state.get('heads', {}) or {}
 
-    token = os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
+    token = os.environ.get('NOEMA_UPSTREAM_READ_TOKEN') or os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
     checks: list[dict[str, Any]] = []
     changed_keys: list[str] = []
     new_heads: dict[str, Any] = {}
@@ -66,7 +67,12 @@ def build_live_coupling(root: str | Path) -> dict[str, Any]:
             )
             continue
 
-        head = fetch_head(upstream.repo_full_name, upstream.branch, token=token)
+        try:
+            head = fetch_head(upstream.repo_full_name, upstream.branch, token=token)
+        except HTTPError as exc:
+            raise RuntimeError(
+                f"GitHub upstream {upstream.key} ({upstream.repo_full_name}@{upstream.branch}): HTTP {exc.code}"
+            ) from exc
         old = old_heads.get(upstream.key, {}) or {}
         changed = old.get('sha') != head['sha']
         if changed:

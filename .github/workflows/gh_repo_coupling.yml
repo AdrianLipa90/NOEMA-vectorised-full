@@ -28,12 +28,17 @@ jobs:
       - name: Run live GH coupling
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          NOEMA_UPSTREAM_READ_TOKEN: ${{ secrets.NOEMA_UPSTREAM_READ_TOKEN }}
         run: |
           python scripts/run_gh_repo_coupling.py
 
       - name: Commit updated live state
         run: |
-          set -- integration/gh_coupling_state.json integration/gh_live_registry.json
+          state=integration/couplings/gh_coupling_state.json
+          registry=integration/upstreams/gh_live_registry.json
+          [ -f "$state" ] || state=integration/gh_coupling_state.json
+          [ -f "$registry" ] || registry=integration/gh_live_registry.json
+          set -- "$state" "$registry"
           git add -- "$@"
           if git diff --cached --quiet -- "$@"; then
             echo "No live state changes to commit"
