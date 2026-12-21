@@ -250,6 +250,40 @@ class BootTests(unittest.TestCase):
         self.assertFalse((self.surface/"current_memory.json").exists())
 
 
+class RootResolutionTests(unittest.TestCase):
+    def test_root_override_precedence(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        boot = load(PATCH / "scripts/noema_session_boot.py", "boot_root_resolution")
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            config = base / "paths.json"
+            config.write_text(json.dumps({"roots": {
+                "library": str(base / "lib"),
+                "runtime": str(base / "config_runtime"),
+                "surface": str(base / "config_surface"),
+            }}))
+            env = {"NOEMA_PATHS": str(config),
+                   "NOEMA_RUNTIME_ROOT": str(base / "env_runtime"),
+                   "NOEMA_SURFACE_ROOT": str(base / "env_surface")}
+            with patch.dict(os.environ, env, clear=True):
+                args = SimpleNamespace(library_root=None, runtime_root=None, surface_root=None)
+                self.assertEqual(boot.resolve_roots(args)[:3],
+                                 (base / "lib", base / "env_runtime", base / "env_surface"))
+                args.runtime_root = str(base / "cli_runtime")
+                args.surface_root = str(base / "cli_surface")
+                self.assertEqual(boot.resolve_roots(args)[:3],
+                                 (base / "lib", base / "cli_runtime", base / "cli_surface"))
+                args.library_root = str(base / "cli_library")
+                args.runtime_root = None
+                self.assertEqual(boot.resolve_roots(args)[:3],
+                                 (base / "cli_library", base / "env_runtime", base / "cli_surface"))
+            with patch.dict(os.environ, {"NOEMA_PATHS": str(config)}, clear=True):
+                args = SimpleNamespace(library_root=None, runtime_root=None, surface_root=None)
+                self.assertEqual(boot.resolve_roots(args)[:3],
+                                 (base / "lib", base / "config_runtime", base / "config_surface"))
+
+
 class PinTests(unittest.TestCase):
     def test_runtime_source_pins(self):
         p=json.loads((PATCH/"contracts/NOEMA_RUNTIME_SOURCE_PIN_V1.json").read_text())
