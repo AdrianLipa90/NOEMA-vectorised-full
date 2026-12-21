@@ -36,7 +36,7 @@ def resolve_roots(args) -> tuple[Path, Path, Path, str]:
     surface = Path(args.surface_root or os.environ.get("NOEMA_SURFACE_ROOT", "/dev/shm/ciel_noema"))
     if args.library_root:
         library = Path(args.library_root)
-        runtime = Path(args.runtime_root) if args.runtime_root else library.parent / "runtime"
+        runtime = Path(args.runtime_root or os.environ.get("NOEMA_RUNTIME_ROOT") or str(library.parent / "runtime"))
         return library, runtime, surface, "explicit"
     env_library = os.environ.get("NOEMA_LIBRARY_ROOT")
     if env_library:
@@ -55,8 +55,8 @@ def resolve_roots(args) -> tuple[Path, Path, Path, str]:
             if not roots.get("library"):
                 continue
             library = Path(os.path.expandvars(os.path.expanduser(str(roots["library"]))))
-            runtime = Path(os.path.expandvars(os.path.expanduser(str(roots.get("runtime") or library.parent / "runtime"))))
-            if not args.surface_root and roots.get("surface"):
+            runtime = Path(os.path.expandvars(os.path.expanduser(str(args.runtime_root or os.environ.get("NOEMA_RUNTIME_ROOT") or roots.get("runtime") or library.parent / "runtime"))))
+            if not args.surface_root and not os.environ.get("NOEMA_SURFACE_ROOT") and roots.get("surface"):
                 surface = Path(os.path.expandvars(os.path.expanduser(str(roots["surface"]))))
             return library, runtime, surface, f"paths:{candidate}"
     raise RuntimeError("BLOCKED_LIBRARY_PATH_UNRESOLVED")
